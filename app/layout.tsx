@@ -10,7 +10,7 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: '#0F172A',
+  themeColor: '#FFFFFF',
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
@@ -19,10 +19,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <body className="min-h-screen">
         <MotionProvider>
           <Navbar />
-          <main className="mx-auto max-w-7xl px-4 py-6 sm:py-8">{children}</main>
-          <footer className="mx-auto max-w-7xl px-4 pb-8 pt-4 text-xs text-slate-400">
-            Addresses shown are simulated but follow real 64-bit layout rules (8-byte pointers, 16-byte malloc alignment).
-          </footer>
+          <main className="mx-auto max-w-7xl px-4 py-8 sm:py-12">{children}</main>
         </MotionProvider>
       </body>
     </html>

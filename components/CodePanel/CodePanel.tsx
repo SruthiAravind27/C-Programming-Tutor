@@ -55,17 +55,16 @@ export function CodePanel({ op, marks }: CodePanelProps) {
   }, [active]);
 
   return (
-    <section aria-label="C code" className="flex min-h-0 flex-col overflow-hidden rounded-xl border border-brand-blue bg-[#0B1222]">
-      <header className="flex items-center justify-between gap-2 border-b border-brand-blue/70 px-4 py-2">
-        <h2 className="font-mono text-sm font-semibold text-brand-lemon">{current?.title ?? 'Loading…'}</h2>
-        <span className="text-xs text-slate-400">C</span>
+    <section aria-label="C code" className="card flex min-h-0 flex-col overflow-hidden">
+      <header className="border-b border-black px-4 py-2">
+        <h2 className="font-mono text-sm font-bold">{current?.title ?? 'Loading…'}</h2>
       </header>
       {error ? (
-        <p className="p-4 text-sm text-brand-danger">Couldn’t load the code: {error}</p>
+        <p className="p-4 text-sm">Couldn’t load the code: {error}</p>
       ) : current ? (
         <CodeBlock ref={preRef} code={current.code} activeLines={active} className="max-h-[26rem] py-3 lg:max-h-[30rem]" />
       ) : (
-        <div className="h-64 animate-pulse bg-navy-light/40" />
+        <p className="h-64 p-4 text-sm">Loading…</p>
       )}
     </section>
   );

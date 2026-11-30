@@ -3,15 +3,15 @@
 import { useState } from 'react';
 import { motion } from 'framer-motion';
 import { hex } from '@/lib/addresses';
-import { Arrow, ArrowDefs, C } from './svg';
+import { Arrow, ArrowDefs, C, MONO } from './svg';
 
 const N = 6;
 const BASE = 0x7ffe1a20;
-const SIZE = 480;
+const SIZE = 500;
 const CENTER = SIZE / 2;
-const R = 180;
-const CW = 112;
-const CH = 66;
+const R = 188;
+const CW = 118;
+const CH = 70;
 
 const cells = Array.from({ length: N }, (_, i) => {
   const angle = (-90 + (360 / N) * i) * (Math.PI / 180);
@@ -43,8 +43,18 @@ function loopPath(a: number, b: number) {
   const ox = mx - CENTER;
   const oy = my - CENTER;
   const len = Math.hypot(ox, oy) || 1;
-  const bulge = 22;
+  const bulge = 20;
   return `M ${s.x.toFixed(1)} ${s.y.toFixed(1)} Q ${(mx + (ox / len) * bulge).toFixed(1)} ${(my + (oy / len) * bulge).toFixed(1)}, ${e.x.toFixed(1)} ${e.y.toFixed(1)}`;
+}
+
+function pArrow(i: number) {
+  const { cx, cy } = cells[i];
+  const len = Math.hypot(cx - CENTER, cy - CENTER);
+  const ux = (cx - CENTER) / len;
+  const uy = (cy - CENTER) / len;
+  const start = { x: CENTER + ux * 74, y: CENTER + uy * 38 };
+  const end = edgePoint(cx, cy, CENTER, CENTER, 4);
+  return `M ${start.x.toFixed(1)} ${start.y.toFixed(1)} L ${end.x.toFixed(1)} ${end.y.toFixed(1)}`;
 }
 
 export function PointerLoop() {
@@ -53,6 +63,7 @@ export function PointerLoop() {
   const [hops, setHops] = useState(0);
 
   const target = hover !== null ? nextOf(hover) : null;
+  const lastHop = p !== null && hops > 0 ? (p - 1 + N) % N : null;
 
   const explanation =
     hover !== null
@@ -61,45 +72,39 @@ export function PointerLoop() {
         ? 'Each cell is a struct Cell holding one pointer: the address of the next cell. The last cell points back to the first, closing the loop. Hover or focus a cell, or step through with p.'
         : hops === 0
           ? `p = &c[0]: p holds ${hex(cells[0].addr)}. Dereferencing p (*p) gives us the whole cell c[0].`
-          : `p = p->next read the pointer stored inside c[${(p - 1 + N) % N}] and copied it into p. p now holds ${hex(cells[p].addr)} (c[${p}]).${
+          : `p = p->next read the pointer stored inside c[${lastHop}] and copied it into p. p now holds ${hex(cells[p].addr)} (c[${p}]).${
               hops >= N ? ` After ${hops} hops we have gone round the loop ${Math.floor(hops / N)} time(s).` : ''
             }`;
 
   return (
-    <div className="flex flex-col gap-4">
+    <div className="flex flex-col gap-6">
       <svg
         viewBox={`0 0 ${SIZE} ${SIZE}`}
-        className="mx-auto w-full max-w-[480px]"
+        className="mx-auto w-full max-w-[500px]"
         role="img"
         aria-label="A ring of six pointer variables, each storing the address of the next, with the last pointing back to the first"
       >
         <ArrowDefs />
-        {cells.map(({ i }) => (
-          <Arrow
-            key={i}
-            d={loopPath(i, nextOf(i))}
-            tone="yellow"
-            flow
-            emphasized={hover === i || (p !== null && i === (p - 1 + N) % N && hops > 0)}
-          />
-        ))}
+        {cells.map(({ i }) => {
+          const changed = hover === i || lastHop === i;
+          return <Arrow key={`${i}-${changed}`} d={loopPath(i, nextOf(i))} changed={changed} />;
+        })}
 
-        {/* p, a pointer variable in the middle that walks the loop */}
-        <g>
-          <rect x={CENTER - 70} y={CENTER - 34} width={140} height={68} rx={10} fill={C.navy} stroke={p === null ? C.dim : C.yellow} strokeDasharray={p === null ? '5 4' : undefined} />
-          <text x={CENTER} y={CENTER - 12} textAnchor="middle" fontSize={12} fill={C.muted}>
-            struct Cell *p
-          </text>
-          <text x={CENTER} y={CENTER + 12} textAnchor="middle" fontSize={15} fontFamily="ui-monospace, monospace" fill={p === null ? C.muted : C.yellow}>
-            {p === null ? 'uninitialised' : hex(cells[p].addr)}
-          </text>
-          {p !== null && <Arrow d={pArrow(p)} tone="lemon" dashed emphasized />}
-        </g>
+        {/* p: a pointer variable in the middle that walks the loop */}
+        <rect x={CENTER - 72} y={CENTER - 36} width={144} height={72} rx={8} fill={C.paper} stroke={C.ink} strokeWidth={1.5} strokeDasharray={p === null ? '5 4' : undefined} />
+        <text x={CENTER} y={CENTER - 11} textAnchor="middle" fontSize={13} fill={C.ink}>
+          struct Cell *p
+        </text>
+        <text x={CENTER} y={CENTER + 15} textAnchor="middle" fontSize={15} fontWeight={700} fontFamily={MONO} fill={C.ink}>
+          {p === null ? 'uninitialised' : hex(cells[p].addr)}
+        </text>
+        {p !== null && <Arrow key={`p-${p}`} d={pArrow(p)} changed />}
 
         {cells.map(({ i, addr, cx, cy }) => {
-          const isTarget = target === i;
+          const isTarget = target === i || p === i;
           const isHover = hover === i;
-          const isP = p === i;
+          const x = cx - CW / 2;
+          const y = cy - CH / 2;
           return (
             <g
               key={i}
@@ -112,31 +117,15 @@ export function PointerLoop() {
               onBlur={() => setHover(null)}
               className="cursor-pointer outline-none"
             >
-              <motion.rect
-                x={cx - CW / 2}
-                y={cy - CH / 2}
-                width={CW}
-                height={CH}
-                rx={10}
-                fill={C.blue}
-                animate={{ stroke: isTarget || isHover || isP ? C.yellow : C.sky, strokeWidth: isTarget || isP ? 3 : 1.5 }}
-              />
-              <rect
-                x={cx - CW / 2 + 6}
-                y={cy - CH / 2 + 5}
-                width={CW - 12}
-                height={17}
-                rx={4}
-                fill={isTarget ? C.yellow : 'transparent'}
-              />
-              <text x={cx} y={cy - CH / 2 + 17.5} textAnchor="middle" fontSize={11} fontFamily="ui-monospace, monospace" fill={isTarget ? C.navy : C.skyLight}>
+              <motion.rect x={x} y={y} width={CW} height={CH} rx={8} fill={C.node} stroke={C.ink} animate={{ strokeWidth: isTarget || isHover ? 3.5 : 1.5 }} />
+              <text x={cx} y={y + 18} textAnchor="middle" fontSize={12} fontFamily={MONO} fill={C.ink} textDecoration={target === i ? 'underline' : undefined}>
                 {hex(addr)}
               </text>
-              <text x={cx} y={cy + 4} textAnchor="middle" fontSize={12} fill={C.text}>
+              <text x={cx} y={cy + 5} textAnchor="middle" fontSize={13} fill={C.ink}>
                 c[{i}].next
               </text>
-              <rect x={cx - CW / 2 + 6} y={cy + 10} width={CW - 12} height={18} rx={4} fill={isHover ? C.yellow : 'transparent'} />
-              <text x={cx} y={cy + 23.5} textAnchor="middle" fontSize={12.5} fontFamily="ui-monospace, monospace" fontWeight={600} fill={isHover ? C.navy : C.yellow}>
+              {isHover && <rect x={x + 7} y={cy + 13} width={CW - 14} height={19} rx={3} fill={C.ink} />}
+              <text x={cx} y={cy + 27} textAnchor="middle" fontSize={13} fontFamily={MONO} fontWeight={700} fill={isHover ? C.paper : C.ink}>
                 {hex(cells[nextOf(i)].addr)}
               </text>
             </g>
@@ -163,19 +152,9 @@ export function PointerLoop() {
           Reset p
         </button>
       </div>
-      <p aria-live="polite" className="min-h-[3.5rem] rounded-lg bg-navy px-4 py-3 text-center text-sm leading-relaxed text-slate-200">
+      <p aria-live="polite" className="min-h-[3.5rem] text-center text-sm leading-relaxed">
         {explanation}
       </p>
     </div>
   );
-}
-
-function pArrow(i: number) {
-  const { cx, cy } = cells[i];
-  const len = Math.hypot(cx - CENTER, cy - CENTER);
-  const ux = (cx - CENTER) / len;
-  const uy = (cy - CENTER) / len;
-  const start = { x: CENTER + ux * 72, y: CENTER + uy * 36 };
-  const end = edgePoint(cx, cy, CENTER, CENTER, 4);
-  return `M ${start.x.toFixed(1)} ${start.y.toFixed(1)} L ${end.x.toFixed(1)} ${end.y.toFixed(1)}`;
 }

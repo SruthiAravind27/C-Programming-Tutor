@@ -2,40 +2,43 @@
 
 import { motion } from 'framer-motion';
 
-/** Theme colours used inside SVG (Tailwind classes don't reach SVG attributes). */
+/**
+ * Colours used inside the visualizations. Everything else is black on white.
+ * - node:    blue fill for every node / memory cell
+ * - pointer: yellow for every pointer arrow
+ * - danger:  red, used only to flag dangling pointers
+ * Arrows get a thin black outline so the yellow stays visible on white.
+ */
 export const C = {
-  navy: '#0F172A',
-  blue: '#1E3A8A',
-  sky: '#3B82F6',
-  skyLight: '#93C5FD',
-  yellow: '#FACC15',
-  lemon: '#FDE047',
-  red: '#F87171',
-  text: '#E2E8F0',
-  muted: '#94A3B8',
-  dim: '#64748B',
+  node: '#3B82F6',
+  pointer: '#FACC15',
+  danger: '#DC2626',
+  ink: '#000000',
+  paper: '#FFFFFF',
 } as const;
 
-export type Tone = 'yellow' | 'lemon' | 'red' | 'sky';
-const TONE: Record<Tone, string> = { yellow: C.yellow, lemon: C.lemon, red: C.red, sky: C.skyLight };
+export const MONO = 'ui-monospace, SFMono-Regular, Menlo, monospace';
 
 /** Arrowhead markers. Render once inside each <svg>. */
 export function ArrowDefs() {
   return (
     <defs>
-      {(Object.keys(TONE) as Tone[]).map((t) => (
+      {([
+        ['ah', C.pointer],
+        ['ah-danger', C.danger],
+      ] as const).map(([id, fill]) => (
         <marker
-          key={t}
-          id={`ah-${t}`}
-          viewBox="0 0 10 10"
-          refX="9"
-          refY="5"
-          markerWidth="10"
-          markerHeight="10"
+          key={id}
+          id={id}
+          viewBox="0 0 12 12"
+          refX="10.5"
+          refY="6"
+          markerWidth="17"
+          markerHeight="17"
           markerUnits="userSpaceOnUse"
           orient="auto-start-reverse"
         >
-          <path d="M0,0 L10,5 L0,10 z" fill={TONE[t]} />
+          <path d="M1,1 L11,6 L1,11 z" fill={fill} stroke={C.ink} strokeWidth="1" strokeLinejoin="round" />
         </marker>
       ))}
     </defs>
@@ -44,49 +47,78 @@ export function ArrowDefs() {
 
 interface ArrowProps {
   d: string;
-  tone?: Tone;
+  /** Points at freed (or about-to-be-freed) memory: drawn red and pulsing. */
+  danger?: boolean;
+  /** Changed in this step: drawn in from its source, slightly thicker. */
+  changed?: boolean;
   dashed?: boolean;
-  /** Just changed in this step: drawn thicker with a glow. */
-  emphasized?: boolean;
-  /** Animated "marching ants" flow. */
-  flow?: boolean;
+  /** Draw an arrowhead (false for undirected graph edges). */
+  head?: boolean;
   label?: string;
 }
 
-/** An animated pointer arrow. Red arrows pulse to flag dangling pointers. */
-export function Arrow({ d, tone = 'yellow', dashed, emphasized, flow, label }: ArrowProps) {
-  const color = TONE[tone];
-  const danger = tone === 'red';
+/**
+ * A pointer arrow: a thick yellow stroke with a thin black outline.
+ * Give the element a `key` that includes `changed` so that a newly changed
+ * pointer re-mounts and visibly draws itself from source to target.
+ */
+export function Arrow({ d, danger, changed, dashed, head = true, label }: ArrowProps) {
+  const draw = changed && !dashed;
+  // Changed pointers draw themselves in from the source (native pathLength=1 lets
+  // a 1-unit dash cover the whole path); others simply fade in.
+  const anim = draw
+    ? {
+        pathLength: 1,
+        strokeDasharray: '1 1',
+        initial: { d, strokeDashoffset: 1, opacity: 1 },
+        animate: { d, strokeDashoffset: 0, opacity: 1 },
+      }
+    : {
+        strokeDasharray: dashed ? '11 7' : undefined,
+        initial: { d, opacity: 0 },
+        animate: { d, opacity: 1 },
+      };
+  const transition = {
+    d: { duration: 0.55, ease: 'easeInOut' as const },
+    strokeDashoffset: { duration: 0.6, ease: 'easeOut' as const },
+    opacity: { duration: 0.3 },
+  };
   return (
-    <motion.path
-      d={d}
-      fill="none"
-      stroke={color}
-      strokeWidth={emphasized || danger ? 3.25 : 2}
-      strokeLinecap="round"
-      strokeDasharray={dashed ? '7 5' : undefined}
-      className={flow ? 'ptr-flow' : undefined}
-      markerEnd={`url(#ah-${tone})`}
-      initial={{ opacity: 0, d }}
-      animate={{ d, opacity: danger ? [1, 0.25, 1] : 1 }}
-      transition={{
-        d: { duration: 0.55, ease: 'easeInOut' },
-        opacity: danger ? { duration: 0.8, repeat: Infinity } : { duration: 0.35 },
-      }}
-      style={emphasized ? { filter: `drop-shadow(0 0 5px ${color})` } : undefined}
+    <motion.g
       aria-label={label}
-    />
+      animate={{ opacity: danger ? [1, 0.35, 1] : 1 }}
+      transition={danger ? { duration: 0.9, repeat: Infinity } : { duration: 0.2 }}
+    >
+      <motion.path {...anim} transition={transition} fill="none" stroke={C.ink} strokeWidth={changed ? 7.5 : 6} strokeLinecap="butt" />
+      <motion.path
+        {...anim}
+        transition={transition}
+        fill="none"
+        stroke={danger ? C.danger : C.pointer}
+        strokeWidth={changed ? 4.5 : 3.5}
+        strokeLinecap="butt"
+        markerEnd={head ? `url(#${danger ? 'ah-danger' : 'ah'})` : undefined}
+      />
+    </motion.g>
   );
 }
 
-/** The electrical "ground" symbol, used to draw NULL. (x, y) is the top of the stem. */
-export function Ground({ x, y, color = C.muted }: { x: number; y: number; color?: string }) {
+/** A NULL pointer: a short arrow that ends in the word "NULL". */
+export function NullArrow({ x, y, dx, dy, changed }: { x: number; y: number; dx: number; dy: number; changed?: boolean }) {
+  const len = Math.hypot(dx, dy) || 1;
+  const ux = dx / len;
+  const uy = dy / len;
+  const ex = x + dx;
+  const ey = y + dy;
+  const anchor = ux > 0.4 ? 'start' : ux < -0.4 ? 'end' : 'middle';
+  const tx = ex + ux * 6;
+  const ty = ey + (Math.abs(uy) > 0.6 ? uy * 14 + 4 : 4.5);
   return (
-    <g stroke={color} strokeWidth={1.75} strokeLinecap="round" aria-label="NULL">
-      <line x1={x} y1={y} x2={x} y2={y + 7} />
-      <line x1={x - 8} y1={y + 7} x2={x + 8} y2={y + 7} />
-      <line x1={x - 5} y1={y + 10.5} x2={x + 5} y2={y + 10.5} />
-      <line x1={x - 2} y1={y + 14} x2={x + 2} y2={y + 14} />
+    <g>
+      <Arrow key={changed ? 'c' : 's'} d={`M ${x} ${y} L ${ex.toFixed(1)} ${ey.toFixed(1)}`} changed={changed} />
+      <text x={tx} y={ty} textAnchor={anchor} fontSize={12} fontWeight={700} fontFamily={MONO} fill={C.ink}>
+        NULL
+      </text>
     </g>
   );
 }

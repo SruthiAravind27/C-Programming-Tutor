@@ -1,4 +1,4 @@
-import { createHeap, heapAlloc, heapFree, hex, type Heap } from '../addresses';
+import { createHeap, heapAlloc, heapFree, type Heap } from '../addresses';
 import { Tracer, unwrap, type Operation, type OpResult } from '../trace';
 import type { Ptr, Status } from './linkedList';
 
@@ -6,6 +6,7 @@ export type { Ptr, Status };
 
 export interface TreeNode {
   id: string;
+  /** Simulated heap address (kept for realism; not displayed on the ADT pages). */
   addr: number;
   data: number | undefined;
   left: Ptr;
@@ -55,8 +56,7 @@ export function contains(s: TreeState, value: number): boolean {
 
 // ---------------------------------------------------------------------------
 
-const at = (s: TreeState, id: string | null | undefined) => (id ? hex(s.nodes[id].addr) : 'NULL');
-const desc = (s: TreeState, id: string) => `node ${s.nodes[id].data} (${at(s, id)})`;
+const desc = (s: TreeState, id: string | null | undefined) => (id ? `node ${s.nodes[id].data}` : 'NULL');
 
 function begin(s0: TreeState): Tracer<TreeState> {
   const s = structuredClone(s0);
@@ -91,7 +91,7 @@ export function insert(s0: TreeState, value: number): OpResult<TreeState> {
   s.locals.newNode = id;
   t.step(
     'malloc',
-    `malloc(sizeof(Node)) reserved ${TREE_NODE_SIZE} bytes on the heap at ${hex(addr)}${reused ? ' (reusing a freed chunk)' : ''}. ` +
+    `malloc(sizeof(Node)) reserved ${TREE_NODE_SIZE} bytes on the heap${reused ? ', reusing a freed chunk' : ''}. ` +
       'It floats on its own for now: nothing in the tree points to it yet, only the local newNode.',
     [id, 'local:newNode'],
   );
@@ -105,7 +105,7 @@ export function insert(s0: TreeState, value: number): OpResult<TreeState> {
 
   if (!s.root) {
     s.root = id;
-    t.step('empty', `The tree was empty, so t->root = newNode (${hex(addr)}).`, ['root']);
+    t.step('empty', 'The tree was empty, so t->root = newNode.', ['root']);
     return finish(t, 'bst-insert', `insert(t, ${value})`);
   }
 
@@ -123,7 +123,7 @@ export function insert(s0: TreeState, value: number): OpResult<TreeState> {
       c[side] = id;
       t.step(
         ['cmp', goLeft ? 'linkLeft' : 'linkRight'],
-        `${cmp} and cur->${side} is NULL, so cur->${side} = newNode. ${desc(s, cur)} now stores ${hex(addr)}, and the new node is part of the tree.`,
+        `${cmp} and cur->${side} is NULL, so cur->${side} = newNode. ${desc(s, cur)} now points to the new node, which is part of the tree.`,
         [`${cur}.${side}`],
       );
       break;
@@ -142,7 +142,11 @@ export function remove(s0: TreeState, value: number): OpResult<TreeState> {
   let cur: string | null = s.root;
   s.locals.parent = null;
   s.locals.cur = cur;
-  t.step('start', `parent = NULL, cur = t->root${cur ? ` (${desc(s, cur)})` : ' (NULL: empty tree)'}. We track parent so we can rewire its pointer later.`, ['local:cur', 'local:parent']);
+  t.step(
+    'start',
+    `parent = NULL, cur = t->root${cur ? ` (${desc(s, cur)})` : ' (NULL: empty tree)'}. We track parent so we can rewire its pointer later.`,
+    ['local:cur', 'local:parent'],
+  );
 
   while (cur !== null && s.nodes[cur].data !== value) {
     const c: TreeNode = s.nodes[cur];
@@ -153,7 +157,7 @@ export function remove(s0: TreeState, value: number): OpResult<TreeState> {
     s.locals.cur = cur;
     t.step(
       ['search', 'descend'],
-      `${value} ${side === 'left' ? '<' : '>'} ${c.data}: parent = cur, cur = cur->${side}${cur ? ` (${desc(s, cur)})` : ' (NULL)'}.`,
+      `${value} ${side === 'left' ? '<' : '>'} ${c.data}: parent = cur, cur = cur->${side} (${desc(s, cur)}).`,
       ['local:cur', 'local:parent'],
     );
   }
@@ -166,7 +170,7 @@ export function remove(s0: TreeState, value: number): OpResult<TreeState> {
   const target = s.nodes[cur];
   const kids = (target.left ? 1 : 0) + (target.right ? 1 : 0);
   const caseText = kids === 0 ? 'Case 1: it is a leaf (no children).' : kids === 1 ? 'Case 2: it has exactly one child.' : 'Case 3: it has two children.';
-  t.step('search', `Found ${value} at ${hex(target.addr)}. ${caseText}`, [cur]);
+  t.step('search', `Found ${value}. ${caseText}`, [cur]);
 
   if (kids === 2) {
     let succParent = cur;
@@ -188,7 +192,7 @@ export function remove(s0: TreeState, value: number): OpResult<TreeState> {
     target.data = s.nodes[succ].data;
     t.step(
       'copy',
-      `cur->data = succ->data: copy ${target.data} into the node at ${hex(target.addr)}. The tree is still a valid BST, but ${target.data} now appears twice.`,
+      `cur->data = succ->data: copy ${target.data} into the node being deleted. The tree is still a valid BST, but ${target.data} now appears twice.`,
       [`${cur}.data`],
     );
     parent = succParent;
@@ -215,27 +219,27 @@ export function remove(s0: TreeState, value: number): OpResult<TreeState> {
   const holder = parent === null ? 't->root' : s.nodes[parent].left === cur ? 'parent->left' : 'parent->right';
   t.step(
     'free',
-    `What if we called free(cur) right now? ${holder} would still hold ${hex(victim.addr)}: a dangling pointer (red) into freed memory. ` +
+    `What if we called free(cur) right now? ${holder} would still point to the freed node: a dangling pointer (red). ` +
       'So first we redirect it to child.',
   );
 
   if (parent === null) {
     s.root = child;
-    t.step('rootLink', `cur was the root, so t->root = child (${at(s, child)}).`, ['root']);
+    t.step('rootLink', `cur was the root, so t->root = child (${desc(s, child)}).`, ['root']);
   } else if (s.nodes[parent].left === cur) {
     s.nodes[parent].left = child;
-    t.step('parentLeft', `parent->left = child: ${desc(s, parent)} now points to ${at(s, child)}, bypassing the node.`, [`${parent}.left`]);
+    t.step('parentLeft', `parent->left = child: ${desc(s, parent)} now points to ${desc(s, child)}, bypassing the node.`, [`${parent}.left`]);
   } else {
     s.nodes[parent].right = child;
-    t.step('parentRight', `parent->right = child: ${desc(s, parent)} now points to ${at(s, child)}, bypassing the node.`, [`${parent}.right`]);
+    t.step('parentRight', `parent->right = child: ${desc(s, parent)} now points to ${desc(s, child)}, bypassing the node.`, [`${parent}.right`]);
   }
 
   victim.status = 'freed';
   heapFree(s.heap, victim.addr);
-  const alsoSucc = s.locals.succ === cur ? ' succ also holds the same address, so it is dangling too.' : '';
+  const alsoSucc = s.locals.succ === cur ? ' succ points to the same freed node, so it is dangling too.' : '';
   t.step(
     'free',
-    `free(cur) gave the ${TREE_NODE_SIZE} bytes at ${hex(victim.addr)} back to the heap. The tree no longer refers to it, but cur still does: cur is dangling.${alsoSucc}`,
+    `free(cur) gave the node’s ${TREE_NODE_SIZE} bytes back to the heap. The tree no longer points to it, but cur still does: cur is dangling.${alsoSucc}`,
     ['local:cur'],
   );
 

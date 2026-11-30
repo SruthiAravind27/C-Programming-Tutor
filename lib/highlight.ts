@@ -103,15 +103,16 @@ export function tokenize(code: string): Token[][] {
   });
 }
 
+/** Monochrome styling: tokens differ by weight and style only, and inherit colour (so active lines can invert). */
 export const TOKEN_CLASS: Record<TokenType, string> = {
-  comment: 'text-slate-400 italic',
-  string: 'text-emerald-300',
-  keyword: 'text-indigo-300 font-semibold',
-  type: 'text-sky-300',
-  constant: 'text-pink-300',
-  number: 'text-orange-300',
-  function: 'text-blue-100',
-  pointer: 'text-brand-yellow font-bold',
-  preprocessor: 'text-indigo-300',
-  plain: 'text-slate-200',
+  comment: 'italic opacity-60',
+  string: '',
+  keyword: 'font-bold',
+  type: 'font-semibold',
+  constant: 'font-semibold',
+  number: '',
+  function: '',
+  pointer: 'font-bold',
+  preprocessor: 'font-bold',
+  plain: '',
 };

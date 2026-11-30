@@ -12,12 +12,9 @@ const LINKS = [
 export function Navbar() {
   const pathname = usePathname();
   return (
-    <header className="sticky top-0 z-30 border-b border-brand-blue/60 bg-navy/90 backdrop-blur">
-      <nav aria-label="Main" className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-3">
-        <Link href="/" className="flex items-center gap-2 rounded-md text-lg font-bold text-slate-100 hover:text-white">
-          <span aria-hidden className="grid h-8 w-8 place-items-center rounded-md bg-brand-blue font-mono text-sm text-brand-yellow">
-            *p
-          </span>
+    <header className="border-b border-black bg-white">
+      <nav aria-label="Main" className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-4">
+        <Link href="/" className="text-lg font-bold text-black">
           C Programming Tutor
         </Link>
         <ul className="flex flex-wrap gap-2">
@@ -28,10 +25,8 @@ export function Navbar() {
                 <Link
                   href={href}
                   aria-current={active ? 'page' : undefined}
-                  className={`inline-block rounded-lg border px-3 py-1.5 text-sm font-medium transition-colors ${
-                    active
-                      ? 'border-brand-yellow bg-brand-yellow text-navy'
-                      : 'border-brand-sky/60 text-slate-100 hover:border-brand-yellow hover:text-brand-lemon'
+                  className={`inline-block rounded-md border border-black px-3 py-1.5 text-sm font-medium transition-colors ${
+                    active ? 'bg-black text-white' : 'bg-white text-black hover:bg-black hover:text-white'
                   }`}
                 >
                   {label}

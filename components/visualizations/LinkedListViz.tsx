@@ -1,25 +1,20 @@
 'use client';
 
 import { AnimatePresence, motion } from 'framer-motion';
-import { hex } from '@/lib/addresses';
 import type { ListNode, ListState, Ptr } from '@/lib/adt/linkedList';
-import { Arrow, ArrowDefs, C, Ground, hCurve, vCurve } from './svg';
+import { Arrow, ArrowDefs, C, hCurve, NullArrow } from './svg';
 
-const W = 172;
-const H = 98;
-const GAP = 70;
-const PAD = 28;
-const TOP = 126;
+const W = 96;
+const H = 64;
+const GAP = 120;
+const PAD = 110;
+const TOP = 100;
 const LIFT = 140;
-const ROW_DATA = 42;
-const ROW_NEXT = 64;
-const ROW_PREV = 87;
-const PILL_H = 24;
-const MONO = 'ui-monospace, SFMono-Regular, Menlo, monospace';
+/** next arrows leave from the upper part of a node, prev arrows from the lower part. */
+const ROW_NEXT = 20;
+const ROW_PREV = 46;
 
 type Var = { name: string; ptr: Ptr; local: boolean };
-
-const ptrText = (s: ListState, p: Ptr) => (p === undefined ? '??' : p === null ? 'NULL' : s.nodes[p] ? hex(s.nodes[p].addr) : '??');
 
 export function LinkedListViz({ state }: { state: ListState }) {
   const pos = (id: string) => {
@@ -44,13 +39,12 @@ export function LinkedListViz({ state }: { state: ListState }) {
     if (v.ptr && state.nodes[v.ptr]) byTarget.set(v.ptr, [...(byTarget.get(v.ptr) ?? []), v]);
     else unpointed.push(v);
   }
+  const varKey = (v: Var) => (v.local ? `local:${v.name}` : v.name);
 
   const n = state.order.length;
-  const nullX = PAD + n * (W + GAP);
-  const width = Math.max(nullX + (unpointed.length ? 170 : 0), 640);
-  const height = TOP + LIFT + H + 70;
-
-  const varKey = (v: Var) => (v.local ? `local:${v.name}` : v.name);
+  const endX = PAD + Math.max(n, 1) * (W + GAP) - GAP + 100;
+  const width = Math.max(endX + (unpointed.length ? 150 : 0), 600);
+  const height = TOP + LIFT + H + 80;
 
   return (
     <svg
@@ -62,7 +56,7 @@ export function LinkedListViz({ state }: { state: ListState }) {
     >
       <ArrowDefs />
 
-      {/* next / prev arrows (drawn under the nodes) */}
+      {/* next / prev pointers */}
       {state.order.map((id) => {
         const node = state.nodes[id];
         if (node.status === 'freed') return null;
@@ -70,21 +64,29 @@ export function LinkedListViz({ state }: { state: ListState }) {
         return (['next', 'prev'] as const).map((field) => {
           const target = node[field];
           const rowY = field === 'next' ? ROW_NEXT : ROW_PREV;
-          if (!target || !state.nodes[target]) return null;
+          const changed = has(`${id}.${field}`);
+          if (target === null) {
+            return field === 'next' ? (
+              <NullArrow key={`${id}-${field}-null-${changed}`} x={p.x + W} y={p.y + rowY} dx={44} dy={0} changed={changed} />
+            ) : (
+              <NullArrow key={`${id}-${field}-null-${changed}`} x={p.x} y={p.y + rowY} dx={-44} dy={0} changed={changed} />
+            );
+          }
+          if (!target || !state.nodes[target]) return null; // uninitialised: no arrow yet
           const q = pos(target);
           const right = q.x > p.x;
           const x1 = right ? p.x + W : p.x;
           const x2 = right ? q.x : q.x + W;
-          // Only arcs that skip over a node in the same row need to bend around it.
+          // Only arcs that skip over a node in the same row bend around it.
           const skips = p.y === q.y && Math.abs(q.x - p.x) > W + GAP;
-          const bend = skips ? (field === 'next' ? -60 : 60) : 0;
+          const bend = skips ? (field === 'next' ? -70 : 70) : 0;
           return (
             <Arrow
-              key={`${id}-${field}`}
-              d={hCurve(x1, p.y + rowY, x2, q.y + rowY, bend)}
-              tone={isRisky(target, false) ? 'red' : field === 'next' ? 'yellow' : 'lemon'}
-              dashed={field === 'prev'}
-              emphasized={has(`${id}.${field}`)}
+              key={`${id}-${field}-${changed}`}
+              d={hCurve(x1, p.y + rowY, x2 - (right ? 2 : -2), q.y + rowY, bend)}
+              danger={isRisky(target, false)}
+              changed={changed}
+              label={`${field} pointer`}
             />
           );
         });
@@ -95,39 +97,45 @@ export function LinkedListViz({ state }: { state: ListState }) {
         {[...byTarget.entries()].map(([target, group]) => {
           const p = pos(target);
           const below = state.nodes[target].lifted;
-          const stackH = group.length * PILL_H;
-          const gx = p.x + 10;
-          const gy = below ? p.y + H + 22 : p.y - 18 - stackH;
-          const tipY = below ? p.y + H + 2 : p.y - 2;
-          const fromY = below ? gy : gy + stackH;
-          const risky = group.some((v) => isRisky(target, v.local));
+          const changed = group.some((v) => has(varKey(v)));
+          const danger = group.some((v) => isRisky(target, v.local));
+          const cx = p.x + W / 2;
+          const d = below ? `M ${cx} ${p.y + H + 42} L ${cx} ${p.y + H + 4}` : `M ${cx} ${p.y - 42} L ${cx} ${p.y - 4}`;
           return (
             <motion.g key={`vars-${target}`} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
-              <Arrow d={vCurve(p.x + W / 2, fromY, p.x + W / 2, tipY)} tone={risky ? 'red' : 'yellow'} emphasized={group.some((v) => has(varKey(v)))} />
-              <motion.g initial={false} animate={{ x: gx, y: gy }} transition={{ duration: 0.5 }}>
-                {group.map((v, k) => (
-                  <PointerPill key={v.name} y={k * PILL_H} width={W - 20} v={v} value={ptrText(state, v.ptr)} risky={isRisky(target, v.local)} changed={has(varKey(v))} />
-                ))}
-              </motion.g>
+              <Arrow key={`${d}-${changed}`} d={d} changed={changed} danger={danger} />
+              <motion.text
+                initial={false}
+                animate={{ x: cx, y: below ? p.y + H + 60 : p.y - 50 }}
+                transition={{ duration: 0.5 }}
+                textAnchor="middle"
+                fontSize={15}
+                fontWeight={700}
+                fill={C.ink}
+              >
+                {group.map((v) => v.name).join(', ')}
+              </motion.text>
             </motion.g>
           );
         })}
       </AnimatePresence>
 
-      {/* pointer variables that are NULL or garbage */}
+      {/* pointer variables that are NULL (or not yet set) */}
       {unpointed.map((v, k) => (
-        <PointerPill key={`null-${v.name}`} x={nullX} y={TOP + k * (PILL_H + 6)} width={150} v={v} value={ptrText(state, v.ptr)} risky={false} changed={has(varKey(v))} />
+        <text key={`null-${v.name}`} x={endX} y={TOP + 16 + k * 22} fontSize={14} fontWeight={700} fill={C.ink}>
+          {v.name} = {v.ptr === null ? 'NULL' : '?'}
+        </text>
       ))}
 
       {/* nodes */}
       <AnimatePresence>
         {state.order.map((id) => (
-          <NodeBox key={id} node={state.nodes[id]} {...pos(id)} state={state} />
+          <NodeBox key={id} node={state.nodes[id]} {...pos(id)} fresh={has(id) || has(`${id}.data`)} />
         ))}
       </AnimatePresence>
 
       {n === 0 && (
-        <text x={PAD} y={TOP + 40} fill={C.muted} fontSize={14}>
+        <text x={PAD} y={TOP + 40} fill={C.ink} fontSize={15}>
           The list is empty: head and tail are both NULL.
         </text>
       )}
@@ -135,84 +143,27 @@ export function LinkedListViz({ state }: { state: ListState }) {
   );
 }
 
-function NodeBox({ node, x, y, state }: { node: ListNode; x: number; y: number; state: ListState }) {
-  const has = (k: string) => state.changed.includes(k);
-  const fresh = has(node.id);
-  const stroke = node.status === 'live' ? (fresh ? C.yellow : C.sky) : C.red;
-  const row = (label: string, value: string, rowY: number, key: string, isPtr: boolean) => {
-    const changed = has(key);
-    return (
-      <g>
-        {changed && <rect x={6} y={rowY - 13} width={W - 12} height={19} rx={4} fill={C.yellow} opacity={0.22} />}
-        <text x={12} y={rowY} fontSize={12} fill={C.muted}>
-          {label}
-        </text>
-        <text x={W - 12} y={rowY} fontSize={12.5} textAnchor="end" fontFamily={MONO} fontWeight={600} fill={value === '??' ? C.dim : isPtr && value !== 'NULL' ? C.yellow : C.text}>
-          {value}
-        </text>
-      </g>
-    );
-  };
-
+function NodeBox({ node, x, y, fresh }: { node: ListNode; x: number; y: number; fresh: boolean }) {
+  const dying = node.status !== 'live';
   return (
     <motion.g
       initial={{ opacity: 0, x, y: y + 30 }}
-      animate={{ opacity: node.status === 'freed' ? 0.35 : 1, x, y }}
+      animate={{ opacity: node.status === 'freed' ? 0.3 : 1, x, y }}
       exit={{ opacity: 0, scale: 0.7, transition: { duration: 0.45 } }}
       transition={{ duration: 0.55, ease: 'easeInOut' }}
     >
-      <rect width={W} height={H} rx={10} fill={C.blue} stroke={stroke} strokeWidth={fresh || node.status !== 'live' ? 3 : 1.5} strokeDasharray={node.status === 'freed' ? '6 4' : undefined} />
-      <rect width={W} height={22} rx={10} fill={C.navy} opacity={0.45} />
-      <text x={W / 2} y={15} textAnchor="middle" fontSize={11.5} fontFamily={MONO} fill={fresh ? C.yellow : C.skyLight}>
-        {hex(node.addr)}
-        {node.status === 'freed' ? '  (freed)' : ''}
+      <rect
+        width={W}
+        height={H}
+        rx={8}
+        fill={C.node}
+        stroke={C.ink}
+        strokeWidth={fresh || dying ? 3.5 : 1.5}
+        strokeDasharray={dying ? '7 5' : undefined}
+      />
+      <text x={W / 2} y={H / 2 + 8} textAnchor="middle" fontSize={24} fontWeight={700} fill={C.ink}>
+        {node.data ?? '?'}
       </text>
-      {row('data', node.data === undefined ? '??' : String(node.data), ROW_DATA, `${node.id}.data`, false)}
-      {row('next', ptrText(state, node.next), ROW_NEXT, `${node.id}.next`, true)}
-      {row('prev', ptrText(state, node.prev), ROW_PREV, `${node.id}.prev`, true)}
-      {node.next === null && (
-        <g>
-          <line x1={W} y1={ROW_NEXT - 4} x2={W + 14} y2={ROW_NEXT - 4} stroke={C.muted} strokeWidth={1.75} />
-          <Ground x={W + 14} y={ROW_NEXT - 4} />
-        </g>
-      )}
-      {node.prev === null && (
-        <g>
-          <line x1={0} y1={ROW_PREV - 4} x2={-14} y2={ROW_PREV - 4} stroke={C.muted} strokeWidth={1.75} />
-          <Ground x={-14} y={ROW_PREV - 4} />
-        </g>
-      )}
     </motion.g>
-  );
-}
-
-function PointerPill({
-  x = 0,
-  y,
-  width,
-  v,
-  value,
-  risky,
-  changed,
-}: {
-  x?: number;
-  y: number;
-  width: number;
-  v: Var;
-  value: string;
-  risky: boolean;
-  changed: boolean;
-}) {
-  const color = risky ? C.red : changed ? C.yellow : v.local ? C.lemon : C.yellow;
-  return (
-    <g transform={`translate(${x} ${y})`}>
-      <rect width={width} height={PILL_H - 3} rx={6} fill={changed ? '#3B3511' : C.navy} stroke={color} strokeWidth={changed || risky ? 2 : 1} />
-      <text x={8} y={15} fontSize={12} fontFamily={MONO} fill={C.text}>
-        {v.name}
-      </text>
-      <text x={width - 8} y={15} fontSize={12} fontFamily={MONO} textAnchor="end" fill={value === 'NULL' || value === '??' ? C.muted : color}>
-        {value}
-      </text>
-    </g>
   );
 }

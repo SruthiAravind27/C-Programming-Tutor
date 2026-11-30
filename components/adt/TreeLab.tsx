@@ -4,7 +4,6 @@ import { useState } from 'react';
 import { emptyTree, initialTree, insert, MAX_TREE_NODES, remove, treeSize, type TreeState } from '@/lib/adt/bst';
 import { useStepPlayer } from '@/hooks/useStepPlayer';
 import { TreeViz } from '@/components/visualizations/TreeViz';
-import { C } from '@/components/visualizations/svg';
 import { AdtLayout, LegendItem } from './AdtLayout';
 import { parseIntInput } from './parseInput';
 
@@ -45,10 +44,9 @@ export function TreeLab() {
       title="Binary Search Tree"
       intro={
         <>
-          Every node stores a key plus <span className="text-brand-yellow">left</span> and{' '}
-          <span className="text-brand-yellow">right</span> pointers. Smaller keys go left and larger keys go right, so a search
-          follows one pointer per level. Deleting covers all three cases: a leaf, a node with one child, and a node with two
-          children.
+          Every node stores a key plus <strong>left</strong> and <strong>right</strong> pointers. Smaller keys go left and larger
+          keys go right, so a search follows one pointer per level. Deleting covers all three cases: a leaf, a node with one
+          child, and a node with two children.
         </>
       }
       player={player}
@@ -56,9 +54,9 @@ export function TreeLab() {
       idleText="Insert a key to watch the new node walk down the tree, or delete one to see how parent pointers are rewired before free() runs."
       legend={
         <>
-          <LegendItem color={C.yellow} label="child pointer" />
-          <LegendItem color={C.yellow} dashed label="local variable" />
-          <LegendItem color={C.red} label="dangling" />
+          <LegendItem kind="node" label="node" />
+          <LegendItem kind="pointer" label="pointer" />
+          <LegendItem kind="danger" label="dangling" />
         </>
       }
       controls={
@@ -69,31 +67,30 @@ export function TreeLab() {
             run('insert');
           }}
         >
-          <label className="flex flex-col gap-1 text-xs text-slate-300">
+          <label className="flex flex-col gap-1 text-xs font-semibold">
             Value
             <input className="field w-24" inputMode="numeric" value={value} onChange={(e) => setValue(e.target.value)} />
           </label>
           <button type="submit" className="btn-primary" disabled={size >= MAX_TREE_NODES}>
             Add Node
           </button>
-          <button type="button" className="btn-danger" onClick={() => run('delete')} disabled={size === 0}>
+          <button type="button" className="btn-secondary" onClick={() => run('delete')} disabled={size === 0}>
             Remove Node
           </button>
-          <span className="mx-1 hidden h-6 w-px bg-brand-blue sm:block" />
           <button type="button" className="btn-secondary" onClick={() => player.reset(initialTree())}>
             Reset
           </button>
           <button type="button" className="btn-secondary" onClick={() => player.reset(emptyTree())}>
             Clear
           </button>
-          <div className="flex basis-full flex-wrap items-center gap-2 text-xs text-slate-400">
+          <div className="flex basis-full flex-wrap items-center gap-2 text-xs">
             Try deleting:
             {deleteExamples(committed).map((ex) => (
               <button
                 key={ex.label}
                 type="button"
                 title={ex.hint}
-                className="rounded-md border border-brand-sky/40 px-2 py-0.5 text-slate-200 hover:border-brand-yellow hover:text-brand-lemon"
+                className="rounded border border-black px-2 py-0.5 hover:bg-black hover:text-white"
                 onClick={() => {
                   setValue(String(ex.value));
                   run('delete', String(ex.value));

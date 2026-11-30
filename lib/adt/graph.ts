@@ -1,4 +1,4 @@
-import { createHeap, heapAlloc, heapFree, hex, type Heap } from '../addresses';
+import { createHeap, heapAlloc, heapFree, type Heap } from '../addresses';
 import { Tracer, unwrap, type Operation, type OpResult } from '../trace';
 import type { SnippetId } from '../snippets/data';
 import type { Ptr, Status } from './linkedList';
@@ -130,7 +130,7 @@ export function addVertex(s0: GraphState): OpResult<GraphState> {
   const s = t.s;
   t.step(
     'scan',
-    `Scan exists[] for an unused slot. exists[${v}] is false, so vertex ${v} gets slot ${v}. g->adj[${v}] lives at ${hex(slotAddr(v))}, inside the Graph struct.`,
+    `Scan exists[] for an unused slot. exists[${v}] is false, so the new vertex gets index ${v}.`,
     [`slot:${v}`],
   );
   s.exists[v] = true;
@@ -160,8 +160,8 @@ export function addEdge(s0: GraphState, u: number, v: number): OpResult<GraphSta
     s.locals.n = nodeLoc(id);
     t.step(
       [marks[0], 'helper'],
-      `${first ? '' : 'Now the mirror direction. '}newAdjNode(${to}) mallocs ${ADJ_NODE_SIZE} bytes at ${hex(addr)}${reused ? ' (a reused chunk)' : ''}, ` +
-        `sets vertex = ${to} and next = NULL, and returns the address into n.`,
+      `${first ? '' : 'Now the mirror direction. '}newAdjNode(${to}) mallocs ${ADJ_NODE_SIZE} bytes on the heap${reused ? ' (reusing a freed chunk)' : ''}, ` +
+        `sets vertex = ${to} and next = NULL, and returns a pointer to it in n.`,
       [id, 'local:n'],
     );
 
@@ -170,7 +170,7 @@ export function addEdge(s0: GraphState, u: number, v: number): OpResult<GraphSta
     t.step(
       marks[1],
       oldHead
-        ? `n->next = g->adj[${from}]: the new node points at ${hex(s.nodes[oldHead].addr)}, the current first neighbour of ${from}. Nothing points to n yet.`
+        ? `n->next = g->adj[${from}]: the new node now points to ${from}'s current first neighbour (vertex ${s.nodes[oldHead].vertex}). Nothing points to n yet.`
         : `g->adj[${from}] is NULL (vertex ${from} has no neighbours yet), so n->next stays NULL.`,
       [`${id}.next`],
     );
@@ -179,7 +179,7 @@ export function addEdge(s0: GraphState, u: number, v: number): OpResult<GraphSta
     s.nodes[id].lifted = false;
     t.step(
       marks[2],
-      `g->adj[${from}] = n: the slot at ${hex(slotAddr(from))} now holds ${hex(addr)}. ${from}'s list now includes ${to}.`,
+      `g->adj[${from}] = n: slot ${from} now points to the new node, so ${from}'s list now includes ${to}.`,
       [`slot:${from}`, edgeKey(u, v)],
     );
   };
@@ -199,7 +199,7 @@ function traceRemoveFromList(t: Tracer<GraphState>, row: number, target: number,
   s.locals = { pp };
   t.step(
     callMark,
-    `removeFromList(&g->adj[${row}], ${target}): pp = &g->adj[${row}] = ${hex(slotAddr(row))}. ` +
+    `removeFromList(&g->adj[${row}], ${target}): pp = &g->adj[${row}]. ` +
       'pp does not point to a node; it points to the pointer that leads to one (a pointer to a pointer).',
     ['local:pp'],
   );
@@ -211,7 +211,7 @@ function traceRemoveFromList(t: Tracer<GraphState>, row: number, target: number,
     s.locals.pp = pp;
     t.step(
       ['scan', 'advance'],
-      `(*pp)->vertex is ${n.vertex}, not ${target}, so pp = &(*pp)->next. pp now holds ${hex(n.addr + 8)}: the address of that node's next field (8 bytes in).`,
+      `(*pp)->vertex is ${n.vertex}, not ${target}, so pp = &(*pp)->next. pp now points to the next field inside that node.`,
       ['local:pp'],
     );
     cur = n.next ?? null;
@@ -220,18 +220,18 @@ function traceRemoveFromList(t: Tracer<GraphState>, row: number, target: number,
 
   const victim = s.nodes[cur];
   s.locals.victim = nodeLoc(cur);
-  t.step('victim', `(*pp)->vertex == ${target}: found it. victim = *pp = ${hex(victim.addr)}.`, ['local:victim', cur]);
+  t.step('victim', `(*pp)->vertex == ${target}: found it. victim = *pp, the node to remove.`, ['local:victim', cur]);
 
-  const ppName = pp.kind === 'slot' ? `g->adj[${row}]` : `the next field at ${hex(s.nodes[pp.id].addr + 8)}`;
+  const ppName = pp.kind === 'slot' ? `g->adj[${row}]` : `the next field of node ${s.nodes[pp.id].vertex}`;
   victim.status = 'doomed';
-  t.step('free', `What if we freed victim now? ${ppName} would still hold ${hex(victim.addr)}, a dangling pointer (red). So we unlink first.`);
+  t.step('free', `What if we freed victim now? ${ppName} would still point to it: a dangling pointer (red). So we unlink first.`);
 
   const next = victim.next ?? null;
   if (pp.kind === 'slot') s.adj[row] = next;
   else if (pp.kind === 'field') s.nodes[pp.id].next = next;
   t.step(
     'unlink',
-    `*pp = victim->next: ${ppName} now holds ${next ? hex(s.nodes[next].addr) : 'NULL'}, skipping the victim. ` +
+    `*pp = victim->next: ${ppName} now points to ${next ? `the node for vertex ${s.nodes[next].vertex}` : 'NULL'}, skipping the victim. ` +
       'Because pp points at the pointer itself, this one line works for the first node and for middle nodes alike.',
     [pp.kind === 'slot' ? `slot:${row}` : `${pp.id}.next`],
   );
@@ -240,7 +240,7 @@ function traceRemoveFromList(t: Tracer<GraphState>, row: number, target: number,
   heapFree(s.heap, victim.addr);
   t.step(
     'free',
-    `free(victim) released ${ADJ_NODE_SIZE} bytes at ${hex(victim.addr)}. Nothing in the graph points there now; only the local victim does, and it disappears when the function returns.`,
+    `free(victim) released its ${ADJ_NODE_SIZE} bytes. Nothing in the graph points there now; only the local victim does, and it disappears when the function returns.`,
     ['local:victim'],
   );
 }
@@ -266,7 +266,7 @@ export function removeVertex(s0: GraphState, v: number): OpResult<GraphState> {
   t.step(
     'start',
     cur
-      ? `cur = g->adj[${v}]: start at the first node of ${v}'s neighbour list (${hex(s.nodes[cur].addr)}). Every node in this list must be freed.`
+      ? `cur = g->adj[${v}]: start at the first node of ${v}'s neighbour list. Every node in this list must be freed.`
       : `g->adj[${v}] is NULL: vertex ${v} has no edges, so there is nothing to free.`,
     ['local:cur'],
   );
@@ -288,7 +288,7 @@ export function removeVertex(s0: GraphState, v: number): OpResult<GraphState> {
       heapFree(s.heap, mirror.addr);
       t.step(
         'other',
-        `removeFromList(&g->adj[${w}], ${v}) deletes the mirror edge: the node for ${v} in ${w}'s list (${hex(mirror.addr)}) is unlinked and freed.`,
+        `removeFromList(&g->adj[${w}], ${v}) deletes the mirror edge: the node for ${v} in ${w}'s list is unlinked and freed.`,
         [`slot:${w}`, edgeKey(v, w)],
       );
       delete s.nodes[mirrorId];
@@ -299,7 +299,7 @@ export function removeVertex(s0: GraphState, v: number): OpResult<GraphState> {
     s.locals.next = nodeLoc(next);
     t.step(
       'saveNext',
-      `next = cur->next${next ? ` (${hex(s.nodes[next].addr)})` : ' (NULL)'}. We must save it now: after free(cur), reading cur->next would be a use-after-free.`,
+      `next = cur->next${next ? ` (the node for vertex ${s.nodes[next].vertex})` : ' (NULL)'}. We must save it now: after free(cur), reading cur->next would be a use-after-free.`,
       ['local:next'],
     );
 
@@ -307,14 +307,14 @@ export function removeVertex(s0: GraphState, v: number): OpResult<GraphState> {
     heapFree(s.heap, node.addr);
     t.step(
       'freeCur',
-      `free(cur) released ${hex(node.addr)}.` +
-        (first ? ` g->adj[${v}] still holds this address, so it is now a dangling pointer (red). We fix that after the loop.` : ''),
+      `free(cur) released the node for neighbour ${w}.` +
+        (first ? ` g->adj[${v}] still points to it, so it is now a dangling pointer (red). We fix that after the loop.` : ''),
       ['local:cur'],
     );
 
     cur = next;
     s.locals.cur = nodeLoc(cur);
-    t.step('advanceCur', cur ? `cur = next: move on to ${hex(s.nodes[cur].addr)}.` : 'cur = next, which is NULL: every node in the list has been freed.', ['local:cur']);
+    t.step('advanceCur', cur ? `cur = next: move on to the node for vertex ${s.nodes[cur].vertex}.` : 'cur = next, which is NULL: every node in the list has been freed.', ['local:cur']);
     first = false;
   }
 

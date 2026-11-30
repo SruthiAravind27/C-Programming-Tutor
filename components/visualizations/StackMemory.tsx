@@ -3,7 +3,7 @@
 import { useCallback, useLayoutEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { hex } from '@/lib/addresses';
-import { Arrow, ArrowDefs, hCurve } from './svg';
+import { Arrow, ArrowDefs, C, hCurve } from './svg';
 
 interface VarDef {
   name: string;
@@ -116,7 +116,7 @@ export function StackMemory() {
   const cycleHeap = () => {
     if (heap === 'allocated') {
       setHeap('freed');
-      setMessage(`free(arr) gave the 16 bytes back to the heap, but arr still holds ${hex(HEAP_ADDR)}: a dangling pointer.`);
+      setMessage(`free(arr) gave the 16 bytes back to the heap, but arr still holds ${hex(HEAP_ADDR)}: a dangling pointer (red arrow).`);
     } else if (heap === 'freed') {
       setHeap('nulled');
       setMessage('arr = NULL: now we can safely test if (arr != NULL) before using it.');
@@ -133,15 +133,15 @@ export function StackMemory() {
   };
 
   return (
-    <div className="flex flex-col gap-3">
-      <div ref={boxRef} className="relative grid grid-cols-[minmax(0,1fr)_6.5rem] gap-x-6 text-xs">
+    <div className="flex flex-col gap-4">
+      <div ref={boxRef} className="relative grid grid-cols-[minmax(0,1fr)_6.5rem] gap-x-8 text-xs">
         {/* Stack */}
         <div>
-          <div className="mb-1 flex justify-between text-[11px] text-slate-400">
-            <span className="font-semibold uppercase tracking-wide text-slate-300">Stack</span>
+          <div className="mb-2 flex justify-between text-[11px]">
+            <span className="font-bold uppercase tracking-wide">Stack</span>
             <span>high addresses ↑</span>
           </div>
-          <ul className="flex flex-col gap-1.5">
+          <ul className="flex flex-col gap-2">
             <AnimatePresence initial={false}>
               {frames.map((f, fi) => (
                 <motion.li
@@ -151,13 +151,10 @@ export function StackMemory() {
                   animate={{ opacity: 1, y: 0 }}
                   exit={{ opacity: 0, x: 30 }}
                   transition={{ duration: 0.35 }}
-                  className={`rounded-lg border bg-brand-blue/70 ${fi === frames.length - 1 ? 'border-brand-yellow' : 'border-brand-sky/60'}`}
+                  className={`rounded-md border-black bg-white ${fi === frames.length - 1 ? 'border-2' : 'border'}`}
                 >
-                  <div className="flex items-baseline justify-between border-b border-brand-sky/40 px-2 py-1">
-                    <span className="font-mono font-semibold text-slate-100">{f.call}</span>
-                    <span className="text-[10px] text-slate-300">frame</span>
-                  </div>
-                  <div className="flex justify-between px-2 py-0.5 font-mono text-[10px] text-slate-400">
+                  <div className="border-b border-black px-2 py-1 font-mono font-bold">{f.call}</div>
+                  <div className="flex justify-between px-2 py-0.5 font-mono text-[10px]">
                     <span>return addr + saved rbp</span>
                     <span>{hex(f.top)}</span>
                   </div>
@@ -173,19 +170,17 @@ export function StackMemory() {
                         onMouseLeave={() => setHoverKey(null)}
                         onFocus={() => v.pointsTo && setHoverKey(v.pointsTo)}
                         onBlur={() => setHoverKey(null)}
-                        className={`flex items-center justify-between gap-2 border-t border-brand-sky/20 px-2 py-1 ${targeted ? 'bg-brand-yellow/20 ring-1 ring-inset ring-brand-yellow' : ''}`}
+                        className={`flex items-center justify-between gap-2 border-t border-black px-2 py-1 ${targeted ? 'bg-black text-white' : ''}`}
                       >
                         <span className="min-w-0">
-                          <span className="block truncate text-slate-100">
-                            <span className="text-sky-300">{v.type}</span> {v.name}
+                          <span className="block truncate">
+                            {v.type} <span className="font-bold">{v.name}</span>
                           </span>
-                          <span className={`block font-mono text-[10px] ${targeted ? 'text-brand-lemon' : 'text-slate-400'}`}>{hex(v.addr)}</span>
+                          <span className="block font-mono text-[10px]">{hex(v.addr)}</span>
                         </span>
-                        <span
-                          ref={v.heap ? arrRef : undefined}
-                          className={`shrink-0 rounded px-1 font-mono ${dangling ? 'bg-red-500/20 text-red-300' : ptr ? 'text-brand-yellow' : 'text-slate-100'}`}
-                        >
+                        <span ref={v.heap ? arrRef : undefined} className={`shrink-0 text-right font-mono ${ptr ? 'font-bold' : ''}`}>
                           {valueOf(v)}
+                          {dangling && <span className="block text-[10px] font-normal">dangling</span>}
                         </span>
                       </div>
                     );
@@ -194,24 +189,25 @@ export function StackMemory() {
               ))}
             </AnimatePresence>
           </ul>
-          <motion.div layout className="mt-1 flex items-center gap-1 font-mono text-[11px] text-brand-lemon">
-            <span aria-hidden>▲</span> rsp = {hex(rsp)} <span className="text-slate-400">(grows ↓)</span>
+          <motion.div layout className="mt-2 font-mono text-[11px]">
+            ▲ rsp = {hex(rsp)} (grows ↓)
           </motion.div>
         </div>
 
         {/* Heap */}
         <div>
-          <div className="mb-1 text-[11px] font-semibold uppercase tracking-wide text-slate-300">Heap</div>
+          <div className="mb-2 text-[11px] font-bold uppercase tracking-wide">Heap</div>
           <motion.div
             ref={heapRef}
-            animate={{ opacity: heap === 'allocated' ? 1 : 0.4 }}
-            className={`rounded-lg border p-1.5 ${heap === 'allocated' ? 'border-brand-sky bg-brand-blue/70' : 'border-dashed border-red-400/70'}`}
+            animate={{ opacity: heap === 'allocated' ? 1 : 0.35 }}
+            style={{ backgroundColor: C.node }}
+            className={`rounded-md border border-black p-1.5 text-black ${heap === 'allocated' ? '' : 'border-dashed'}`}
           >
-            <div className="mb-1 font-mono text-[10px] text-sky-200">{heap === 'allocated' ? 'malloc(16)' : 'freed'}</div>
+            <div className="mb-1 font-mono text-[10px] font-bold">{heap === 'allocated' ? 'malloc(16)' : 'freed'}</div>
             {[1, 2, 3, 4].map((val, i) => (
-              <div key={i} className="flex justify-between border-t border-brand-sky/20 py-0.5 font-mono">
-                <span className="text-[10px] text-slate-400">{hex(HEAP_ADDR + 4 * i)}</span>
-                <span className="text-slate-100">{heap === 'allocated' ? val : '??'}</span>
+              <div key={i} className="flex justify-between border-t border-black py-0.5 font-mono">
+                <span className="text-[10px]">{hex(HEAP_ADDR + 4 * i)}</span>
+                <span className="font-bold">{heap === 'allocated' ? val : '?'}</span>
               </div>
             ))}
           </motion.div>
@@ -220,7 +216,7 @@ export function StackMemory() {
         {arrow && heap !== 'nulled' && (
           <svg className="pointer-events-none absolute inset-0 overflow-visible" width={arrow.w} height={arrow.h} aria-hidden>
             <ArrowDefs />
-            <Arrow d={hCurve(arrow.x1, arrow.y1, arrow.x2, arrow.y2)} tone={heap === 'freed' ? 'red' : 'yellow'} />
+            <Arrow key={heap} d={hCurve(arrow.x1, arrow.y1, arrow.x2, arrow.y2)} danger={heap === 'freed'} changed />
           </svg>
         )}
       </div>
@@ -232,12 +228,12 @@ export function StackMemory() {
         <button className="btn-secondary" onClick={pop} disabled={depth === 1}>
           Pop frame
         </button>
-        <button className={heap === 'allocated' ? 'btn-danger' : 'btn-secondary'} onClick={cycleHeap}>
+        <button className="btn-secondary" onClick={cycleHeap}>
           {heap === 'allocated' ? 'free(arr)' : heap === 'freed' ? 'arr = NULL' : 'arr = malloc(16)'}
         </button>
       </div>
-      <p aria-live="polite" className="rounded-lg bg-navy px-3 py-2 text-xs leading-relaxed text-slate-200">
-        {message} <span className="text-slate-400">Hover a pointer to highlight what it points to.</span>
+      <p aria-live="polite" className="text-xs leading-relaxed">
+        {message} Hover a pointer to highlight what it points to.
       </p>
     </div>
   );
