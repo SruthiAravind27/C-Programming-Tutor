@@ -1,0 +1,57 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  color-scheme: dark;
+}
+
+body {
+  background-color: #0f172a;
+  color: #e2e8f0;
+  font-family: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+:focus-visible {
+  outline: 2px solid #facc15;
+  outline-offset: 2px;
+}
+
+@layer components {
+  .card {
+    @apply rounded-xl border border-brand-blue bg-navy-card;
+  }
+  .btn {
+    @apply inline-flex items-center justify-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-40;
+  }
+  .btn-primary {
+    @apply btn bg-brand-yellow text-navy hover:bg-brand-lemon;
+  }
+  .btn-secondary {
+    @apply btn border border-brand-sky/70 text-slate-100 hover:border-brand-yellow hover:text-brand-lemon;
+  }
+  .btn-danger {
+    @apply btn border border-brand-danger/70 text-red-200 hover:bg-brand-danger/15;
+  }
+  .field {
+    @apply rounded-lg border border-brand-sky/50 bg-navy px-2.5 py-1.5 text-sm text-slate-100 placeholder:text-slate-500 focus:border-brand-yellow;
+  }
+}
+
+/* Marching-ants animation for pointer arrows. */
+@keyframes ptr-flow {
+  to {
+    stroke-dashoffset: -20;
+  }
+}
+.ptr-flow {
+  stroke-dasharray: 6 4;
+  animation: ptr-flow 1s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ptr-flow {
+    animation: none;
+  }
+}
