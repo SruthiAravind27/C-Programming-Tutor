@@ -14,6 +14,8 @@ interface VarDef {
   pointsTo?: string;
   /** The pointer into the heap block. */
   heap?: boolean;
+  /** A char array: drawn as a row of letters. */
+  letters?: string[];
 }
 
 interface FrameDef {
@@ -22,6 +24,9 @@ interface FrameDef {
   vars: VarDef[];
 }
 
+/** The example array A from the pointer loop. It is a local variable of main(), so it lives on the stack. */
+export const ARRAY_LETTERS = ['P', 'O', 'I', 'N', 'T', 'E', 'R', 'S'];
+
 const MAIN: FrameDef = {
   fn: 'main',
   call: 'main()',
@@ -29,6 +34,7 @@ const MAIN: FrameDef = {
     { name: 'x', type: 'int', size: 4, value: '5' },
     { name: 'px', type: 'int *', size: 8, pointsTo: 'main.x' },
     { name: 'arr', type: 'int *', size: 8, heap: true },
+    { name: 'A', type: 'char', size: ARRAY_LETTERS.length, letters: ARRAY_LETTERS },
   ],
 };
 
@@ -67,7 +73,16 @@ function layout(frames: FrameDef[]) {
   return { frames: out, addrs, rsp: cursor };
 }
 
-export function StackMemory() {
+/** Address of A[0]. Each char is 1 byte, so A[i] is at ARRAY_ADDR + i. */
+export const ARRAY_ADDR = layout([MAIN]).addrs['main.A'];
+
+export interface ArrayHighlight {
+  index: number;
+  /** Which box of the pointer loop is active: 0 value, 1 &, 2 address, 3 *. */
+  step: number;
+}
+
+export function StackMemory({ highlight = null }: { highlight?: ArrayHighlight | null }) {
   const [depth, setDepth] = useState(1);
   const [heap, setHeap] = useState<HeapState>('allocated');
   const [hoverKey, setHoverKey] = useState<string | null>(null);
@@ -126,6 +141,12 @@ export function StackMemory() {
     }
   };
 
+  const exampleMessage = highlight
+    ? `A is a local array inside main(), so it lives on the stack, not the heap. A[${highlight.index}] = '${ARRAY_LETTERS[highlight.index]}' is stored at ${hex(
+        ARRAY_ADDR + highlight.index,
+      )}.`
+    : null;
+
   const valueOf = (v: LaidOutVar) => {
     if (v.heap) return heap === 'nulled' ? 'NULL' : hex(HEAP_ADDR);
     if (v.pointsTo) return hex(addrs[v.pointsTo]);
@@ -159,6 +180,39 @@ export function StackMemory() {
                     <span>{hex(f.top)}</span>
                   </div>
                   {f.vars.map((v) => {
+                    if (v.letters) {
+                      const hi = highlight?.index ?? -1;
+                      const showAddr = highlight !== null && (highlight.step === 1 || highlight.step === 2);
+                      return (
+                        <div key={v.key} className="border-t border-black px-2 py-1">
+                          <div className="flex justify-between">
+                            <span>
+                              {v.type} <span className="font-bold">{v.name}</span>[{v.letters.length}]
+                            </span>
+                            <span className="font-mono text-[10px]">{hex(v.addr)}</span>
+                          </div>
+                          <div className="mt-1 grid grid-cols-8">
+                            {v.letters.map((ch, i) => (
+                              <span
+                                key={i}
+                                className={`border border-black py-0.5 text-center font-mono font-bold transition-colors ${
+                                  i === hi ? 'text-black ring-2 ring-black ring-inset' : ''
+                                } ${i > 0 ? '-ml-px' : ''}`}
+                                style={i === hi ? { backgroundColor: C.node } : undefined}
+                              >
+                                {ch}
+                              </span>
+                            ))}
+                          </div>
+                          {highlight && (
+                            <div className="mt-1 font-mono text-[10px]">
+                              A[{hi}] at{' '}
+                              <span className={showAddr ? 'bg-black px-1 font-bold text-white' : 'font-bold'}>{hex(v.addr + hi)}</span>
+                            </div>
+                          )}
+                        </div>
+                      );
+                    }
                     const ptr = Boolean(v.pointsTo || v.heap);
                     const dangling = v.heap && heap === 'freed';
                     const targeted = hoverKey !== null && hoverKey === v.key;
@@ -233,7 +287,7 @@ export function StackMemory() {
         </button>
       </div>
       <p aria-live="polite" className="text-xs leading-relaxed">
-        {message} Hover a pointer to highlight what it points to.
+        {exampleMessage ?? `${message} Hover a pointer to highlight what it points to.`}
       </p>
     </div>
   );
