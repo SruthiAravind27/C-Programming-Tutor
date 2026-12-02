@@ -10,28 +10,29 @@ export function PointerExample() {
   const [step, setStep] = useState<number | null>(null);
 
   return (
-    <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_400px]">
-      <section aria-labelledby="loop-heading" className="card p-6">
-        <h2 id="loop-heading" className="mb-4 text-2xl font-bold">
-          Example:
-        </h2>
-        <PointerLoop
-          index={index}
-          step={step}
-          onChange={(i, s) => {
-            setIndex(i);
-            setStep(s);
-          }}
-        />
-      </section>
+    <section aria-labelledby="loop-heading" className="flex min-h-0 flex-col lg:flex-1">
+      <h2 id="loop-heading" className="mb-2 text-2xl font-bold">
+        Example:
+      </h2>
+      <div className="grid gap-6 lg:min-h-0 lg:flex-1 lg:grid-cols-[minmax(0,1fr)_380px] lg:grid-rows-[minmax(0,1fr)]">
+        <div className="card p-4 lg:min-h-0">
+          <PointerLoop
+            index={index}
+            step={step}
+            onChange={(i, s) => {
+              setIndex(i);
+              setStep(s);
+            }}
+          />
+        </div>
 
-      <aside aria-labelledby="stack-heading" className="card p-6">
-        <h2 id="stack-heading" className="text-lg font-bold">
-          Stack &amp; heap
-        </h2>
-        <p className="mb-4 text-sm">Push and pop function frames, then free the heap block.</p>
-        <StackMemory highlight={step === null ? null : { index, step }} />
-      </aside>
-    </div>
+        <aside aria-labelledby="stack-heading" className="card flex flex-col p-4 lg:min-h-0">
+          <h2 id="stack-heading" className="mb-2 text-2xl font-bold">
+            Memory
+          </h2>
+          <StackMemory highlight={step === null ? null : { index, step }} />
+        </aside>
+      </div>
+    </section>
   );
 }

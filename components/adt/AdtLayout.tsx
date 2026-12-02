@@ -37,7 +37,7 @@ export function AdtLayout<S>({ title, intro, player, overviewOp, idleText, contr
           <section aria-label="Controls" className="card p-5">
             {controls}
             {player.error && (
-              <p role="alert" className="mt-4 border-l-4 border-black pl-3 text-sm font-semibold">
+              <p role="alert" className="mt-4 border-l-4 border-ink pl-3 text-sm font-semibold">
                 {player.error}
               </p>
             )}
@@ -45,7 +45,7 @@ export function AdtLayout<S>({ title, intro, player, overviewOp, idleText, contr
 
           <section aria-label="Visualization" className="card overflow-hidden">
             <div className="overflow-x-auto p-4 sm:p-6">{children}</div>
-            <div className="flex flex-wrap items-center justify-between gap-4 border-t border-black px-5 py-4">
+            <div className="flex flex-wrap items-center justify-between gap-4 border-t border-ink px-5 py-4">
               <PlaybackControls player={player} />
               <div className="flex flex-wrap gap-x-5 gap-y-1 text-xs">{legend}</div>
             </div>

@@ -18,7 +18,7 @@ export const CodeBlock = forwardRef<HTMLPreElement, CodeBlockProps>(function Cod
 ) {
   const lines = useMemo(() => tokenize(code), [code]);
   return (
-    <pre ref={ref} className={`relative overflow-auto bg-white font-mono text-[12.5px] leading-6 text-black ${className}`}>
+    <pre ref={ref} className={`relative overflow-auto bg-paper font-mono text-[12.5px] leading-6 text-ink ${className}`}>
       <code className="block min-w-max">
         {lines.map((tokens, i) => {
           const n = i + 1;
@@ -28,7 +28,7 @@ export const CodeBlock = forwardRef<HTMLPreElement, CodeBlockProps>(function Cod
               key={n}
               data-line={n}
               data-active={active || undefined}
-              className={`flex pr-4 ${active ? 'bg-black text-white' : ''}`}
+              className={`flex pr-4 ${active ? 'bg-ink text-paper' : ''}`}
             >
               {lineNumbers && (
                 <span aria-hidden className="w-10 shrink-0 select-none pr-3 text-right opacity-60">

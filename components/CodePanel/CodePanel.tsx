@@ -56,7 +56,7 @@ export function CodePanel({ op, marks }: CodePanelProps) {
 
   return (
     <section aria-label="C code" className="card flex min-h-0 flex-col overflow-hidden">
-      <header className="border-b border-black px-4 py-2">
+      <header className="border-b border-ink px-4 py-2">
         <h2 className="font-mono text-sm font-bold">{current?.title ?? 'Loading…'}</h2>
       </header>
       {error ? (

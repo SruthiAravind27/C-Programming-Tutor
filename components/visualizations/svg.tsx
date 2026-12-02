@@ -7,14 +7,16 @@ import { motion } from 'framer-motion';
  * - node:    blue fill for every node / memory cell
  * - pointer: yellow for every pointer arrow
  * - danger:  red, used only to flag dangling pointers
+ * ink/paper/node come from CSS variables in app/globals.css, so they flip in dark mode.
+ * Blue and yellow are the Okabe-Ito colour-blind-safe shades (sky blue, yellow).
  * Arrows get a thin black outline so the yellow stays visible on white.
  */
 export const C = {
-  node: '#3B82F6',
-  pointer: '#FACC15',
+  node: 'var(--node-color)',
+  pointer: '#F0E442',
   danger: '#DC2626',
-  ink: '#000000',
-  paper: '#FFFFFF',
+  ink: 'var(--ink-color)',
+  paper: 'var(--paper-color)',
 } as const;
 
 export const MONO = 'ui-monospace, SFMono-Regular, Menlo, monospace';
@@ -24,17 +26,18 @@ export function ArrowDefs() {
   return (
     <defs>
       {([
-        ['ah', C.pointer],
-        ['ah-danger', C.danger],
-      ] as const).map(([id, fill]) => (
+        ['ah', C.pointer, 17],
+        ['ah-danger', C.danger, 17],
+        ['ah-bold', C.pointer, 26],
+      ] as const).map(([id, fill, size]) => (
         <marker
           key={id}
           id={id}
           viewBox="0 0 12 12"
           refX="10.5"
           refY="6"
-          markerWidth="17"
-          markerHeight="17"
+          markerWidth={size}
+          markerHeight={size}
           markerUnits="userSpaceOnUse"
           orient="auto-start-reverse"
         >
@@ -52,6 +55,8 @@ interface ArrowProps {
   /** Changed in this step: drawn in from its source, slightly thicker. */
   changed?: boolean;
   dashed?: boolean;
+  /** The arrow being used right now: drawn extra thick with a bigger head. */
+  bold?: boolean;
   /** Draw an arrowhead (false for undirected graph edges). */
   head?: boolean;
   label?: string;
@@ -62,7 +67,7 @@ interface ArrowProps {
  * Give the element a `key` that includes `changed` so that a newly changed
  * pointer re-mounts and visibly draws itself from source to target.
  */
-export function Arrow({ d, danger, changed, dashed, head = true, label }: ArrowProps) {
+export function Arrow({ d, danger, changed, dashed, bold, head = true, label }: ArrowProps) {
   const draw = changed && !dashed;
   // Changed pointers draw themselves in from the source (native pathLength=1 lets
   // a 1-unit dash cover the whole path); others simply fade in.
@@ -89,15 +94,15 @@ export function Arrow({ d, danger, changed, dashed, head = true, label }: ArrowP
       animate={{ opacity: danger ? [1, 0.35, 1] : 1 }}
       transition={danger ? { duration: 0.9, repeat: Infinity } : { duration: 0.2 }}
     >
-      <motion.path {...anim} transition={transition} fill="none" stroke={C.ink} strokeWidth={changed ? 7.5 : 6} strokeLinecap="butt" />
+      <motion.path {...anim} transition={transition} fill="none" stroke={C.ink} strokeWidth={bold ? 12 : changed ? 7.5 : 6} strokeLinecap="butt" />
       <motion.path
         {...anim}
         transition={transition}
         fill="none"
         stroke={danger ? C.danger : C.pointer}
-        strokeWidth={changed ? 4.5 : 3.5}
+        strokeWidth={bold ? 8 : changed ? 4.5 : 3.5}
         strokeLinecap="butt"
-        markerEnd={head ? `url(#${danger ? 'ah-danger' : 'ah'})` : undefined}
+        markerEnd={head ? `url(#${danger ? 'ah-danger' : bold ? 'ah-bold' : 'ah'})` : undefined}
       />
     </motion.g>
   );

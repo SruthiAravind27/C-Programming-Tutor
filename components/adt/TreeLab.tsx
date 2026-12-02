@@ -90,7 +90,7 @@ export function TreeLab() {
                 key={ex.label}
                 type="button"
                 title={ex.hint}
-                className="rounded border border-black px-2 py-0.5 hover:bg-black hover:text-white"
+                className="rounded border border-ink px-2 py-0.5 hover:bg-ink hover:text-paper"
                 onClick={() => {
                   setValue(String(ex.value));
                   run('delete', String(ex.value));

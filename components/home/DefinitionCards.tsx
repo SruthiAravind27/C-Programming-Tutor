@@ -4,7 +4,7 @@ const CARDS = [
     text: 'Every piece of data in your program is stored somewhere in memory. Its address is the number that says exactly where, like a house number on a street.',
   },
   {
-    title: 'Pointer',
+    title: 'Pointers',
     text: 'A pointer is a variable that holds an address instead of a regular value. It tells you where to find something, so you can go there and read or change it.',
   },
   {
@@ -19,18 +19,17 @@ const CARDS = [
 
 export function DefinitionCards() {
   return (
-    <section aria-labelledby="defs-heading" className="mb-12">
-      <h1 id="defs-heading" className="mb-6 text-3xl font-bold tracking-tight sm:text-4xl">
-        Key ideas
+    <section aria-labelledby="defs-heading" className="mb-6">
+      <h1 id="defs-heading" className="mb-3 text-3xl font-bold tracking-tight">
+        Key Terms:
       </h1>
-      <div className="grid gap-6 md:grid-cols-2">
+      <ul className="grid list-disc gap-x-10 gap-y-2 pl-6 text-lg leading-snug lg:grid-cols-2 lg:text-base xl:text-lg">
         {CARDS.map((c) => (
-          <article key={c.title} className="card flex min-w-0 flex-col gap-3 p-6">
-            <h2 className="text-2xl font-bold">{c.title}</h2>
-            <p className="text-lg leading-relaxed sm:text-xl">{c.text}</p>
-          </article>
+          <li key={c.title}>
+            <span className="font-bold">{c.title}:</span> {c.text}
+          </li>
         ))}
-      </div>
+      </ul>
     </section>
   );
 }

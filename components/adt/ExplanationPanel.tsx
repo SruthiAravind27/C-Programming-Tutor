@@ -19,7 +19,7 @@ export function ExplanationPanel<S>({ player, idleText }: { player: StepPlayer<S
               <li key={i}>
                 <button
                   onClick={() => player.goTo(i)}
-                  className={`w-full rounded px-2 py-1 text-left leading-snug ${i === index ? 'bg-black text-white' : 'hover:underline'}`}
+                  className={`w-full rounded px-2 py-1 text-left leading-snug ${i === index ? 'bg-ink text-paper' : 'hover:underline'}`}
                 >
                   <span className="mr-1 tabular-nums">{i + 1}.</span>
                   {s.text}
